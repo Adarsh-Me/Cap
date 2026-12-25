@@ -1,0 +1,20 @@
+name: macOS Focus capture probe
+on:
+  push:
+    branches: [repro/mac-focus-4312]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the Mac capture environment
+        run: |
+          sw_vers
+          uname -m
+          xcrun swiftc -O -parse-as-library -import-objc-header CGVirtualDisplay.h CapturePreflight.swift -o "$RUNNER_TEMP/capture-preflight"
+          "$RUNNER_TEMP/capture-preflight"

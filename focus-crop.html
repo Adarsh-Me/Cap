@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap #4312 Focus crop fixture</title>
+<style>
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body { background: #20252a; color: white; font: 16px system-ui, sans-serif; }
+  .edge { position: fixed; inset-inline: 0; height: 16px; }
+  #top { top: 0; background: #00e8e8; }
+  #bottom { bottom: 0; background: #f000b0; }
+  #cross { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 48px; height: 48px; border: 2px solid #ffdc39; background: #20252a;
+    color: #ffdc39; font: 30px system-ui; cursor: crosshair; }
+  #geometry { position: fixed; top: 24px; left: 24px; white-space: pre-wrap; }
+</style>
+<div class="edge" id="top"></div>
+<div class="edge" id="bottom"></div>
+<button id="cross" aria-label="Click the cursor alignment target">+</button>
+<output id="geometry" aria-live="polite"></output>
+<script>
+  const geometry = document.querySelector("#geometry");
+  const cross = document.querySelector("#cross");
+  let lastClick = "Click the center of the cross and hold the pointer still.";
+  function report() {
+    geometry.textContent = `Viewport ${innerWidth} × ${innerHeight} CSS px\n` +
+      `Screen origin (${screenX}, ${screenY}) CSS px\n` +
+      `Device pixel ratio ${devicePixelRatio}\n${lastClick}`;
+  }
+  cross.addEventListener("click", (event) => {
+    lastClick = `Click (${event.clientX}, ${event.clientY}) CSS px`;
+    report();
+  });
+  addEventListener("resize", report);
+  report();
+</script>
+</html>
