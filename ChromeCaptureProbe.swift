@@ -124,6 +124,7 @@ struct ChromeCaptureProbe {
         let regionRect = focusRect.offsetBy(dx: picker.minX, dy: picker.minY)
         let focus = SCContentFilter(desktopIndependentWindow: window)
         let region = SCContentFilter(display: display, excludingWindows: [])
+        let included = SCContentFilter(display: display, including: [window])
         print("GEOMETRY " + (try json([
             "case": label, "display": secondary, "id": window.windowID,
             "window": rectValues(windowBounds), "sckWindow": rectValues(window.frame),
@@ -132,7 +133,15 @@ struct ChromeCaptureProbe {
             "chromeWindows": owned.map { ["id": $0.windowID, "layer": $0.windowLayer,
                 "title": $0.title ?? "", "frame": rectValues($0.frame)] }
         ])))
-        for (mode, filter, rect) in [("region", region, regionRect), ("focus", focus, focusRect)] {
+        let variants: [(String, SCContentFilter, CGRect)] = [
+            ("region", region, regionRect), ("focus", focus, focusRect),
+            ("focus-no-children", focus, focusRect), ("focus-no-shadow", focus, focusRect),
+            ("focus-no-global-clip", focus, focusRect), ("focus-no-fit", focus, focusRect),
+            ("focus-shifted", focus, focusRect.offsetBy(dx: 0, dy: max(picker.minY, 0))),
+            ("display-included", included, regionRect),
+            ("display-included-no-children", included, regionRect),
+        ]
+        for (mode, filter, rect) in variants {
             let cfg = SCStreamConfiguration()
             cfg.width = width
             cfg.height = height
@@ -143,11 +152,14 @@ struct ChromeCaptureProbe {
             cfg.queueDepth = 5
             cfg.showsCursor = false
             cfg.capturesAudio = false
-            if mode == "focus" {
-                cfg.scalesToFit = true
+            if mode.hasPrefix("focus") {
+                cfg.scalesToFit = mode != "focus-no-fit"
                 cfg.preservesAspectRatio = true
                 cfg.captureResolution = .best
             }
+            if mode.hasSuffix("no-children") { cfg.includeChildWindows = false }
+            if mode == "focus-no-shadow" { cfg.ignoreShadowsSingleWindow = true }
+            if mode == "focus-no-global-clip" { cfg.ignoreGlobalClipSingleWindow = true }
             let sink = FrameSink()
             let stream = SCStream(filter: filter, configuration: cfg, delegate: nil)
             try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: DispatchQueue(label: "cap.focus.probe"))
@@ -165,6 +177,7 @@ struct ChromeCaptureProbe {
                 "case": label, "mode": mode, "sourceRect": rectValues(rect),
                 "filterContentRect": rectValues(filter.contentRect), "filterPointPixelScale": filter.pointPixelScale,
                 "sizePx": [CVPixelBufferGetWidth(image), CVPixelBufferGetHeight(image)],
+                "includeChildWindows": cfg.includeChildWindows,
                 "markerRowsPx": rasterMarkers(image)
             ]
             record["contentRect"] = attachmentRect(attachments[.contentRect])
