@@ -34,3 +34,31 @@ jobs:
           name: chrome-focus-proof
           path: proof/
           retention-days: 7
+  recording-crate:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      RUST_TARGET_TRIPLE: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: CapSoftware/Cap
+          ref: 48275461b1fc38d47618aab1a20a4f5e6573d69c
+          path: cap
+          persist-credentials: false
+      - name: Build and test the Cap patch
+        working-directory: cap
+        run: |
+          set -euo pipefail
+          git apply --check ../cap-focus.patch
+          git apply ../cap-focus.patch
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt
+          node scripts/setup.js
+          cargo +1.88.0 fmt --all -- --check
+          cargo +1.88.0 check --locked -j 3 -p cap-recording
+          DYLD_LIBRARY_PATH="$PWD/target/native-deps/lib" cargo +1.88.0 test --locked -j 3 -p cap-recording --lib focus_excludes_native_child_windows
