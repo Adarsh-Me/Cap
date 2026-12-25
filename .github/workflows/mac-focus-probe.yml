@@ -61,4 +61,4 @@ jobs:
           node scripts/setup.js
           cargo +1.88.0 fmt --all -- --check
           cargo +1.88.0 check --locked -j 3 -p cap-recording
-          DYLD_LIBRARY_PATH="$PWD/target/native-deps/lib" cargo +1.88.0 test --locked -j 3 -p cap-recording --lib focus_excludes_native_child_windows
+          DYLD_LIBRARY_PATH="$PWD/target/native-deps/lib" cargo +1.88.0 test --locked -j 3 -p cap-recording --lib sources::screen_capture::macos::tests::focus_
