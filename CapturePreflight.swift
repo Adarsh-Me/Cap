@@ -6,7 +6,8 @@ import ScreenCaptureKit
 struct CapturePreflight {
     @MainActor
     static func main() async throws {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 40) {
+        let hold = CommandLine.arguments.contains("--hold")
+        DispatchQueue.global().asyncAfter(deadline: .now() + (hold ? 360 : 40)) {
             FileHandle.standardError.write(Data("The capture environment timed out.\n".utf8))
             exit(124)
         }
@@ -47,5 +48,26 @@ struct CapturePreflight {
         guard content.displays.contains(where: { $0.displayID == main }),
               content.displays.contains(where: { $0.displayID == id }), main != id,
               CGDisplayIsInMirrorSet(id) == 0 else { exit(4) }
+        if hold {
+            let controls = NSWindow(
+                contentRect: NSRect(x: 120, y: 300, width: 330, height: 180),
+                styleMask: [.titled], backing: .buffered, defer: false
+            )
+            controls.title = "Capture setup control"
+            controls.orderFrontRegardless()
+            let bounds = CGDisplayBounds(id)
+            print("READY \(id) \(Int(bounds.minX)) \(Int(bounds.minY)) \(Int(bounds.width)) \(Int(bounds.height))")
+            fflush(stdout)
+            await Task.never()
+            withExtendedLifetime(controls) {}
+        }
+    }
+}
+
+extension Task where Success == Never, Failure == Never {
+    static func never() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+        }
     }
 }

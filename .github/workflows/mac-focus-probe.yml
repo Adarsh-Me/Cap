@@ -12,9 +12,25 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check the Mac capture environment
+      - name: Measure normal and fullscreen Chrome on two displays
         run: |
+          set -euo pipefail
           sw_vers
           uname -m
           xcrun swiftc -O -parse-as-library -import-objc-header CGVirtualDisplay.h CapturePreflight.swift -o "$RUNNER_TEMP/capture-preflight"
-          "$RUNNER_TEMP/capture-preflight"
+          xcrun swiftc -O -parse-as-library ChromeCaptureProbe.swift -o "$RUNNER_TEMP/chrome-capture-probe"
+          chrome="$(find /Applications -maxdepth 5 -type f -name 'Google Chrome for Testing' -print -quit)"
+          if [[ -z "$chrome" ]]; then chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'; fi
+          test -x "$chrome"
+          caffeinate -u -t 2
+          mkdir -p proof
+          "$RUNNER_TEMP/capture-preflight" --hold >proof/display.log 2>&1 &
+          display=$!
+          trap 'kill "$display" 2>/dev/null || true; cat proof/display.log' EXIT
+          node run-chrome.mjs "$chrome" "$RUNNER_TEMP/chrome-capture-probe" proof/display.log proof | tee proof/measurements.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: chrome-focus-proof
+          path: proof/
+          retention-days: 7
